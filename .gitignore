@@ -1,0 +1,16 @@
+venv/
+.env
+.env.*
+
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+config.yaml
+
+imagenes_extraidas/
+resultados_candidatos.csv
+
+*.log
