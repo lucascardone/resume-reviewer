@@ -56,10 +56,8 @@ def procesar_cv(pdf_path):
     model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
     processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
 
-    # Extraer texto
     texto = extract_text(pdf_path)
 
-    # Extraer imágenes del PDF
     doc = fitz.open(pdf_path)
     etiquetas_encontradas = set()
     for page_index in range(len(doc)):
@@ -71,7 +69,6 @@ def procesar_cv(pdf_path):
             with open(img_path, "wb") as f:
                 f.write(base_image["image"])
 
-            # Analizar imagen con CLIP
             img_pil = Image.open(img_path).convert("RGB")
             with torch.no_grad():
                 inputs = processor(text=ETIQUETAS, images=img_pil, return_tensors="pt", padding=True)
@@ -84,23 +81,21 @@ def procesar_cv(pdf_path):
     if etiquetas_encontradas:
         texto += "\n" + " ".join(etiquetas_encontradas)
 
-    # Buscar links de GitHub
     github_repo_urls = re.findall(r"https?://github\.com/[\w\-\._]+/[\w\-\._]+", texto)
     github_user_urls = re.findall(r"https?://github\.com/[\w\-\._]+", texto)
     github_user_urls = [u for u in github_user_urls if u not in github_repo_urls]
 
     links_de_interes = set(github_user_urls + github_repo_urls)
 
-    # Analizar perfil de tecnologías
+
     frontend_pct, backend_pct, devops_pct, tecnologias = analizar_cv_texto(texto)
 
-    # Datos GitHub
+
     gh_perfil = "No buscado" if MODO == "incompleto" else "No encontrado"
     total_repos = total_stars = total_forks = total_commits = 0
     repo_stats = []
 
     if MODO == "completo" and gh:
-        # Perfiles
         for user_url in set(github_user_urls):
             username = user_url.rstrip("/").split("/")[-1]
             try:
@@ -145,26 +140,44 @@ def procesar_cv(pdf_path):
 
 def main():
     curriculums_folder = "curriculums"
+    csv_path = "resultados_candidatos.csv"
     resultados = []
+
+    nombres_procesados = set()
+    if os.path.exists(csv_path):
+        with open(csv_path, "r", encoding="utf-8") as csvfile:
+            reader = csv.DictReader(csvfile)
+            for row in reader:
+                nombres_procesados.add(row["Nombre"])
 
     for archivo in os.listdir(curriculums_folder):
         if archivo.lower().endswith(".pdf"):
             ruta_pdf = os.path.join(curriculums_folder, archivo)
+            nombre_archivo = os.path.splitext(archivo)[0]
+
+            if nombre_archivo in nombres_procesados:
+                continue
+
             resultados.append(procesar_cv(ruta_pdf))
 
-    csv_path = "resultados_candidatos.csv"
-    with open(csv_path, "w", newline="", encoding="utf-8") as csvfile:
-        fieldnames = [
-            "Nombre", "Frontend %", "Backend %", "DevOps %",
-            "Tecnologías", "Links", "GitHub Usuario", "Repositorios",
-            "Estrellas", "Forks", "Commits totales", "Repos detectados"
-        ]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        writer.writeheader()
-        for r in resultados:
-            writer.writerow(r)
+    if resultados:
+        file_exists = os.path.exists(csv_path)
+        with open(csv_path, "a", newline="", encoding="utf-8") as csvfile:
+            fieldnames = [
+                "Nombre", "Frontend %", "Backend %", "DevOps %",
+                "Tecnologías", "Links", "GitHub Usuario", "Repositorios",
+                "Estrellas", "Forks", "Commits totales", "Repos detectados"
+            ]
+            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
 
-    print(f"\n✅ CSV generado: {csv_path}")
+            # Si el archivo no existía, escribimos encabezado
+            if not file_exists:
+                writer.writeheader()
+
+            for r in resultados:
+                writer.writerow(r)
+
+    print(f"\n✅ CSV actualizado: {csv_path}")
 
 if __name__ == "__main__":
     main()

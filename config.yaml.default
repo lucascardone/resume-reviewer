@@ -1,0 +1,5 @@
+# Si ponemos cualquier otra cosa el procesamiento sera mas rapido pero no tendremos informacion de los repositorios o perfil de github
+modo: completo  
+
+github:
+  token: ""
